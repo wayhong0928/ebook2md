@@ -123,6 +123,13 @@ def generate_markdown_content(epub_path, stats=None):
             print(f"Warning: Failed to process item {doc.href}: {e}")
             continue
 
+    if extractor.opf_fallback:
+        named, used = extractor.opf_fallback
+        print(f"Note: container.xml points to {named}, which is not in the archive; used {used}")
+    if extractor.relocated_files:
+        listed, used = extractor.relocated_files[0]
+        print(f"Note: {len(extractor.relocated_files)} file(s) listed in the EPUB manifest were "
+              f"found under another path, e.g. {listed} -> {used}")
     if extractor.missing_files:
         print(f"Note: {len(extractor.missing_files)} file(s) listed in the EPUB manifest are "
               f"missing from the archive (skipped), e.g. {extractor.missing_files[0]}")

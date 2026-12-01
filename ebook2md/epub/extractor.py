@@ -14,10 +14,31 @@ _original_parse_nav = epub.EpubReader._parse_nav
 _original_parse_ncx = epub.EpubReader._parse_ncx
 
 
+def _relocated_name(self, name):
+    """A repackaged EPUB can keep a file under another folder or letter case than the
+    OPF says (nav.xhtml listed, xhtml/nav.xhtml stored). Return the one zip entry that
+    matches ignoring case, else the one with the same basename ignoring case, else None."""
+    names = [n for n in self.zf.namelist() if not n.endswith("/")]
+    for key in (lambda n: n.lower(), lambda n: posixpath.basename(n).lower()):
+        hits = [n for n in names if key(n) == key(name)]
+        if len(hits) == 1:
+            return hits[0]
+        if hits:
+            return None
+    return None
+
+
 def _lenient_read_file(self, name):
     try:
         return _original_read_file(self, name)
     except KeyError:
+        other = _relocated_name(self, name)
+        if other:
+            relocated = getattr(self, "_relocated_files", None)
+            if relocated is None:
+                relocated = self._relocated_files = []
+            relocated.append((name, other))
+            return _original_read_file(self, other)
         missing = getattr(self, "_missing_files", None)
         if missing is None:
             missing = self._missing_files = []
@@ -40,9 +61,27 @@ def _lenient_parse_ncx(self, data):
     return _original_parse_ncx(self, data)
 
 
+_original_load_container = epub.EpubReader._load_container
+
+
+def _lenient_load_container(self):
+    # container.xml can name an OPF path that isn't in the zip (e.g. item/standard.opf
+    # while the file is OEBPS/standard.opf). If the archive holds exactly one .opf, use it.
+    _original_load_container(self)
+    names = self.zf.namelist()
+    if getattr(self, "opf_file", None) in names:
+        return
+    opfs = [n for n in names if n.lower().endswith(".opf")]
+    if len(opfs) == 1:
+        self._opf_fallback = (getattr(self, "opf_file", None), opfs[0])
+        self.opf_file = opfs[0]
+        self.opf_dir = posixpath.dirname(opfs[0])
+
+
 epub.EpubReader.read_file = _lenient_read_file
 epub.EpubReader._parse_nav = _lenient_parse_nav
 epub.EpubReader._parse_ncx = _lenient_parse_ncx
+epub.EpubReader._load_container = _lenient_load_container
 # -----------------------------------------------------------
 
 
@@ -80,6 +119,8 @@ class EpubExtractor:
         except Exception as e:
             raise RuntimeError(f"Failed to read EPUB file: {e}")
         self.missing_files = getattr(reader, "_missing_files", [])
+        self.opf_fallback = getattr(reader, "_opf_fallback", None)  # (named, used) or None
+        self.relocated_files = getattr(reader, "_relocated_files", [])  # [(listed, used)]
 
         self._doc_names = [
             item.get_name()
