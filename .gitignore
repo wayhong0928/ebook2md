@@ -102,3 +102,4 @@ cython_debug/
 .DS_Store
 Thumbs.db
 .vscode/
+pipeline/.concept_cards_cache.json*

@@ -57,6 +57,20 @@ class ConceptMatchTest(unittest.TestCase):
         self.assertGreater(near, far)
         self.assertGreaterEqual(far, 0.5)
 
+    def test_cache_matches_fresh_read_and_sees_edits_and_removals(self):
+        cache = self.dir / "cache.json"
+        for _ in range(2):  # first call fills the cache, second reads it
+            self.assertEqual(concept_match.load_cards(self.dir, cache), concept_match.load_cards(self.dir))
+        first = sorted(self.dir.glob("*.md"))[0]
+        first.write_text(first.read_text(encoding="utf-8").replace("## 定義\n", "## 定義\n改過。"), encoding="utf-8")
+        fresh = concept_match.load_cards(self.dir)
+        self.assertIn("改過。", fresh[0]["definition"])
+        self.assertEqual(concept_match.load_cards(self.dir, cache), fresh)
+        first.rename(first.with_suffix(".txt"))
+        self.assertEqual(concept_match.load_cards(self.dir, cache), fresh[1:])
+        cache.write_text("壞掉", encoding="utf-8")
+        self.assertEqual(concept_match.load_cards(self.dir, cache), fresh[1:])
+
     def test_queries_from_book(self):
         q = concept_match.queries_from_book("書乙", self.dir)
         self.assertEqual(sorted(c["title"] for c in q), ["延遲滿足", "確認偏誤"])
