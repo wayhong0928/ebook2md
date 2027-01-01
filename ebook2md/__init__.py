@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-__version__ = "1.7.2"
+__version__ = "1.7.3"
 
 
 @functools.lru_cache(maxsize=None)

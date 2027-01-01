@@ -15,6 +15,7 @@ from config import (
 from logger import get_logger
 from activity import record_book_action
 from manifest import load_manifest, update_book
+from ncl_class import class_line
 
 log = get_logger("create_book_card")
 
@@ -65,7 +66,7 @@ title: "{title}"
 author: "{author}"
 category: "{category}"
 sub_categories: {sub_cat_yaml}
-{series_line}{volume_line}tags:
+{class_line(entry)}{series_line}{volume_line}tags:
 {tags_yaml}
 core_premise: "{core_premise}"
 source_epub: "{source_epub}"

@@ -248,6 +248,26 @@ def _top_cuts(lines, points, lead_title, base_rank):
     return ([(0, title)] if title is not None else []) + cuts
 
 
+def _part_and_section(part, part_rank, lines, points, end):
+    """Title of a chapter that follows an empty part-title page (an image).
+    The chapter's own TOC entry at the top of its file, when it sits deeper in
+    the TOC than the part, is the first section of that part: 'part／section'.
+    The part title alone when there is no such entry, or when [0, end) holds
+    more entries of that depth (the chapter is then more than that section)."""
+    toc = sorted(i for i, (rank, _) in points.items() if rank < _HEADING_RANK and i < end)
+    if not toc or _chars(lines, 0, toc[0]) >= MIN_CHAPTER_CHARS:
+        return part
+    rank, section = points[toc[0]]
+    if part_rank is None or rank <= part_rank or any(points[i][0] <= rank for i in toc[1:]):
+        return part
+    a, b = (re.sub(r"[\W_]+", "", s).lower() for s in (part, section))
+    if a.endswith(b):  # '三 篇名' over a first section also called '篇名'
+        return part
+    if _is_back_matter(part, 1.0):  # '注釋／第一章' would no longer read as back matter
+        return part
+    return f"{part}／{section}"
+
+
 def _merge_short(lines, segs):
     """Pieces under MIN_CHAPTER_CHARS (a part title page, a one-line intro)
     are joined to the next piece, or the previous one if last. A short
@@ -462,6 +482,7 @@ def _assemble(docs, limit=MAX_CHARS_PER_CHAPTER, source="epub"):
     kept: list[str] = []
     notes: list[tuple[int, int]] = []  # trailing-note line ranges
     pending_title = None  # TOC title of an empty chapter-title page (an image)
+    pending_rank = None  # its TOC depth
     absorb = False  # previous kept file was a short titled page
     for d, (doc_lines, doc_points, lead_title, base_rank, original, *rest) in enumerate(docs):
         note_start = rest[0] if rest else None
@@ -474,10 +495,13 @@ def _assemble(docs, limit=MAX_CHARS_PER_CHAPTER, source="epub"):
             # 150-character section of an illustrated book) is book text too.
             report["skipped_empty_documents"] += 1
             if lead_title:
-                pending_title = lead_title
+                pending_title, pending_rank = lead_title, base_rank
             continue
         off = len(lines)
         cuts = _top_cuts(doc_lines, doc_points, lead_title or pending_title, base_rank)
+        if pending_title and lead_title is None:
+            end = cuts[1][0] if len(cuts) > 1 else len(doc_lines)
+            cuts[0] = (0, _part_and_section(pending_title, pending_rank, doc_lines, doc_points, end))
         if absorb and lead_title is None and cuts and cuts[0][0] == 0:
             cuts = cuts[1:]  # body of the title page before it: same chapter
         # A titled page this short is the chapter's title page (title +

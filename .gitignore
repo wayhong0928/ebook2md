@@ -16,6 +16,7 @@ pipeline/manifest.json
 pipeline/manifest.json.bak-*
 pipeline/activity_log.jsonl
 pipeline/classify_results.json
+pipeline/classify_results.json.bak-*
 pipeline/pending_classify.json
 pipeline/pending_notes*.json
 pipeline/notes_results*.json

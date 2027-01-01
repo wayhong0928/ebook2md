@@ -16,6 +16,7 @@ from config import PIPELINE_DIR, VAULT_ROOT
 from logger import get_logger
 from activity import record_book_action
 from manifest import load_manifest, update_book
+from ncl_class import class_line
 from ebook2md.slicing import slice_epub, slice_md, print_report
 from concept_match import card_sources
 
@@ -601,6 +602,7 @@ def _render_book_notes(entry: dict, classification: dict, chapters: list[dict], 
         f'author: "{author}"\n'
         f'category: "{category}"\n'
         f"sub_categories: {sub_cat_yaml}\n"
+        f"{class_line(entry)}"
         f"{series_line}"
         f"{volume_line}"
         f"tags:\n{tags_yaml}\n"

@@ -313,6 +313,11 @@ def cmd_concept_match(args):
         print_matches(rows, book_title)
 
 
+def cmd_ncl_class(args):
+    from ncl_class import update_classes
+    update_classes(book_id=args.book_id, recheck=args.recheck, dry_run=args.dry_run)
+
+
 def cmd_log(args):
     print_recent(n=args.n)
 
@@ -485,6 +490,12 @@ def main():
     p_inbox.add_argument("--book-id", required=True, metavar="ID")
     p_inbox.add_argument("--dry-run", action="store_true")
 
+    # ncl-class
+    p_class = sub.add_parser("ncl-class", help="Look up 中文圖書分類號 by ISBN and add it to the book cards")
+    p_class.add_argument("--book-id", help="Only this book")
+    p_class.add_argument("--recheck", action="store_true", help="Also look up books already looked up")
+    p_class.add_argument("--dry-run", action="store_true", help="Query and print the counts, write nothing")
+
     # log
     p_log = sub.add_parser("log", help="Show recent activity log")
     p_log.add_argument("--n", type=int, default=20, metavar="N")
@@ -513,6 +524,7 @@ def main():
         "onepage-candidates": cmd_onepage_candidates,
         "notebook-stage": cmd_notebook_stage,
         "inbox-move": cmd_inbox_move,
+        "ncl-class": cmd_ncl_class,
         "log": cmd_log,
         "history": cmd_history,
     }

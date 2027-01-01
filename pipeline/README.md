@@ -138,6 +138,15 @@ python pipeline/run_pipeline.py apply-notes
 
 舊書的卡也能比對：`concept-match --book-id "書名"`。分數是標題相似與內文相似（定義＋原文的字元二元組 TF-IDF）各半，只是候選，要讀兩張卡再決定。
 
+### 中文圖書分類號
+
+```bash
+python pipeline/run_pipeline.py ncl-class              # 查所有還沒查過、找得到 ISBN 的書
+python pipeline/run_pipeline.py ncl-class --book-id "書名" --recheck
+```
+
+向國家圖書館聯合目錄查，結果寫進 manifest 與書卡的 `ncl_class`。加 `--dry-run` 只查不寫。
+
 **notes_results.json 格式：**
 ```json
 {

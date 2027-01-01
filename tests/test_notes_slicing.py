@@ -108,6 +108,38 @@ class TestEpubSlicing(SliceTestBase):
         chapters, _ = self.slice(files, toc)
         self.assertEqual([c["title"] for c in chapters], ["01 冒險", "02 成長"])
 
+    PART_PAGE = '<p><img src="p.png" alt=""/></p>'  # a part title page that is only a picture
+
+    def _parts(self, bodies, entries):
+        """Part page (image, TOC depth 1) followed by files whose TOC entries sit under it."""
+        files = [("p1.xhtml", self.PART_PAGE)] + bodies
+        return self.slice(files, [(epub.Section("第一篇", "p1.xhtml"), entries)])[0]
+
+    def test_image_part_page_keeps_the_first_section_title(self):
+        bodies = [(f"s{i}.xhtml", f'<p>　</p><p id="a{i}">第{i}節</p>' + paras(4000)) for i in (1, 2)]
+        entries = [epub.Link(f"s{i}.xhtml#a{i}", f"第{i}節", f"s{i}") for i in (1, 2)]
+        chapters = self._parts(bodies, entries)
+        self.assertEqual([c["title"] for c in chapters], ["第一篇／第1節", "第2節"])
+
+    def test_image_part_page_with_several_small_sections_keeps_the_part_title(self):
+        # the sections are too short to cut: the chapter is the whole part
+        body = "".join(f'<p id="a{i}">第{i}節</p>' + para(300) for i in range(8))
+        entries = [epub.Link(f"s.xhtml#a{i}", f"第{i}節", f"s{i}") for i in range(8)]
+        chapters = self._parts([("s.xhtml", "<p>　</p>" + body)], entries)
+        self.assertEqual([c["title"] for c in chapters], ["第一篇"])
+
+    def test_part_and_section_title_rules(self):
+        f = slicing._part_and_section
+        lines = ["節名", "內文。" * 100]
+        self.assertEqual(f("第一篇", 1, lines, {0: (2, "節名")}, 2), "第一篇／節名")
+        self.assertEqual(f("第一篇", 1, lines, {0: (1, "節名")}, 2), "第一篇")  # not under the part
+        self.assertEqual(f("第一篇", 1, lines, {0: (103, "節名")}, 2), "第一篇")  # a heading, no TOC entry
+        self.assertEqual(f("第一篇", 1, lines[::-1], {1: (2, "節名")}, 2), "第一篇")  # entry far from the top
+        self.assertEqual(f("第一篇", 1, lines, {0: (2, "第一篇")}, 2), "第一篇")
+        self.assertEqual(f("三　節名", 1, lines, {0: (2, "「節名」")}, 2), "三　節名")  # no repetition
+        self.assertEqual(f("第十一篇", 1, lines, {0: (2, "一")}, 2), "第十一篇／一")
+        self.assertEqual(f("注釋", 1, lines, {0: (2, "第一章")}, 2), "注釋")  # stays back matter
+
     def test_short_title_page_with_epigraph_absorbs_the_body_file(self):
         files = [("t8.xhtml", "<h1>第八章</h1>" + para(300)), ("b8.xhtml", "<h3>一、小節</h3>" + paras(5000))]
         toc = [epub.Link("t8.xhtml", "第八章", "t8")]
